@@ -316,6 +316,11 @@
       syncSection.appendChild(el("div", "imis-sync-done", "All fields match IMIS \u2014 nothing to sync."));
     }
     body.appendChild(syncSection);
+
+    /* ---- IPD Claims consolidation ---- */
+    const claimsSection = el("div", "imis-claims-section");
+    body.appendChild(claimsSection);
+    loadClaimsSection(claimsSection, nhis);
   }
 
   function addInfoCard(parent, label, value) {
@@ -518,6 +523,89 @@
     }
 
     return diffs;
+  }
+
+  /* ==================== IPD Claims Consolidation ==================== */
+
+  function loadClaimsSection(section, nhis) {
+    section.appendChild(el("div", "imis-section-title", "IPD Claims (Odoo)"));
+    section.appendChild(el("div", "imis-loading", "Looking up claims..."));
+
+    // First find the partner in Odoo by CKT number
+    chrome.runtime.sendMessage({ action: "odooFindPartner", search: nhis }, function (res) {
+      if (!res || !res.success || !res.partners || !res.partners.length) {
+        section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div><div class="imis-nodata">No Odoo partner found for NHIS ' + nhis + '.</div>';
+        return;
+      }
+
+      var partner = res.partners[0];
+      section.setAttribute("data-partner-id", partner.id);
+
+      // Now find draft IPD claims
+      chrome.runtime.sendMessage({ action: "odooFindClaims", partnerId: partner.id }, function (cRes) {
+        section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div>';
+
+        if (!cRes || !cRes.success) {
+          section.appendChild(el("div", "imis-nodata", "Error: " + (cRes ? cRes.message : "unknown")));
+          return;
+        }
+
+        if (cRes.count === 0) {
+          section.appendChild(el("div", "imis-nodata", "No draft IPD claims for this patient."));
+          return;
+        }
+
+        // Show claim summary
+        const summary = el("div", "imis-claims-summary");
+        summary.appendChild(el("div", "imis-claims-count", cRes.count + " draft claim" + (cRes.count === 1 ? "" : "s") + " found"));
+        summary.appendChild(el("div", "imis-claims-lines", cRes.totalLines + " total line items"));
+        summary.appendChild(el("div", "imis-claims-amount", "Total: Rs " + formatMoney(cRes.totalAmount)));
+        section.appendChild(summary);
+
+        if (cRes.count < 2) {
+          section.appendChild(el("div", "imis-nodata", "Only 1 claim — nothing to consolidate."));
+          return;
+        }
+
+        // Show individual claims
+        cRes.claims.forEach(function (c) {
+          const row = el("div", "imis-claim-row");
+          row.appendChild(el("span", "imis-claim-id", "ID: " + c.id));
+          row.appendChild(el("span", "imis-claim-lines", (c.insurance_claim_line || []).length + " lines"));
+          row.appendChild(el("span", "imis-claim-amt", "Rs " + formatMoney(c.claimed_amount_total)));
+          section.appendChild(row);
+        });
+
+        // Consolidate button
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "imis-consolidate-btn";
+        btn.textContent = "Consolidate " + cRes.count + " Claims into 1";
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          btn.textContent = "Consolidating...";
+          section.appendChild(el("div", "imis-loading", "Merging claims, combining same products, copying attachments..."));
+
+          chrome.runtime.sendMessage({ action: "odooConsolidate", partnerId: partner.id }, function (result) {
+            if (!result) {
+              section.appendChild(el("div", "imis-error", "No response from background script."));
+              btn.disabled = false;
+              btn.textContent = "Retry Consolidate";
+              return;
+            }
+            if (result.success) {
+              section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div><div class="imis-sync-done">' + result.message.replace(/\n/g, '<br>') + '</div>';
+              showToast("Claims consolidated! New claim ID: " + result.newClaimId);
+            } else {
+              section.appendChild(el("div", "imis-error", result.message));
+              btn.disabled = false;
+              btn.textContent = "Retry Consolidate";
+            }
+          });
+        });
+        section.appendChild(btn);
+      });
+    });
   }
 
   function showToast(msg) {

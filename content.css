@@ -264,3 +264,77 @@
   color: #1b5e20;
   padding: 4px 0;
 }
+
+/* ===== Claims consolidation section ===== */
+
+.imis-claims-section {
+  border-top: 1px solid #e0e0e0;
+  padding-top: 14px;
+  margin-top: 10px;
+}
+
+.imis-claims-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+  background: #f0f4ff;
+  border: 1px solid #c5d3f0;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.imis-claims-count {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a5276;
+}
+
+.imis-claims-lines {
+  font-size: 13px;
+  color: #555;
+  text-align: center;
+}
+
+.imis-claims-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1b5e20;
+  text-align: right;
+}
+
+.imis-claim-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 10px;
+  border: 1px solid #eee;
+  border-radius: 4px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  background: #fafafa;
+}
+
+.imis-claim-id { font-weight: 700; color: #333; min-width: 60px; }
+.imis-claim-lines { color: #666; flex: 1; }
+.imis-claim-amt { font-weight: 600; color: #1b5e20; }
+
+.imis-consolidate-btn {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 0;
+  background: #1a5276;
+  border: 0;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.imis-consolidate-btn:hover { background: #154360; }
+.imis-consolidate-btn:disabled { background: #999; cursor: not-allowed; }
