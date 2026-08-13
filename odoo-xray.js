@@ -140,7 +140,7 @@
     function gatherIds() {
       step = "search sale.order [state=draft]";
       return odooCall("sale.order", "search",
-        [["state", "=", "draft"]],
+        [[["state", "=", "draft"]]],
         { limit: LIMIT, offset: offset, context: CTX }
       ).then(function (ids) {
         if (!ids || ids.length === 0) return;
