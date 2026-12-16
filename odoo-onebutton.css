@@ -1,0 +1,75 @@
+/* Odoo One-Button Insurance — styles
+   Namespaced with .o_onebutton_ for the injected button;
+   .cm-* classes for the popup (shared naming with odoo-merge.js so visual
+   style is consistent if both extensions run together). Duplicated here so
+   this works standalone even when odoo-merge.js is not active. */
+
+.o_onebutton_btn {
+  margin-left: 6px;
+  background: #5cb85c;
+  border-color: #4cae4c;
+  color: #fff;
+}
+.o_onebutton_btn:hover:not(:disabled) {
+  background: #449d44;
+  border-color: #398439;
+  color: #fff;
+}
+.o_onebutton_btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Popup styles (mirror odoo-merge.css so visual style is consistent). */
+.cm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  font-family: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+}
+.cm-modal {
+  background: #fff;
+  border-radius: 6px;
+  padding: 18px 22px;
+  max-width: 460px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cm-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: #222;
+}
+.cm-body {
+  font-size: 13px;
+  color: #333;
+  margin-bottom: 14px;
+  word-break: break-word;
+}
+.cm-actions {
+  margin-top: 4px;
+  text-align: right;
+}
+.cm-actions .btn {
+  margin-left: 8px;
+}
+.cm-msg {
+  background: #fff;
+  padding: 16px 24px;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  max-width: 420px;
+  text-align: center;
+  cursor: pointer;
+}
+.cm-error-msg {
+  color: #fff;
+  background: #c0392b;
+}

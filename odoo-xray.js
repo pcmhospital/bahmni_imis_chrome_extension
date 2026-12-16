@@ -1,7 +1,9 @@
 /* IMIS Sync — Odoo X-ray double-view quantity autofix.
    Runs on the Odoo web origin. Polls draft Sale Order Quotations and sets
    product_uom_qty to 2 for any line whose product is a known double-view /
-   IMIS X-ray (matched by an explicit name list), but only when it is at 1.
+   IMIS X-ray (matched by an explicit name list), but only when it is at 1
+   AND the order's payment_type is insurance. Cash and every other payment
+   type keep the quantity as entered.
    Saves via an order-level sale.order/write replicating the UI payload
    (order_line [1,id,values] commands, [[5]] clears, explicit totals).
    Orders with taxed lines are skipped (totals are computed client-side).
@@ -12,6 +14,10 @@
   var ODOO_URL = "http://192.168.1.3:8069";
   var POLL_MS = 60000;
   var CTX = { lang: "en_US", tz: "Asia/Kathmandu" };
+
+  /* payment_type values that count as insurance. Anything else (cash, and any
+     payment type added later that isn't listed) keeps the entered quantity. */
+  var INSURANCE_TYPES = ["insurance"];
 
   /* Authoritative list of X-ray products to double (see design spec). */
   var XRAY_PRODUCTS = [
@@ -100,6 +106,14 @@
     return false;
   }
 
+  function isInsuranceOrder(paymentType) {
+    if (!paymentType) return false;
+    for (var i = 0; i < INSURANCE_TYPES.length; i++) {
+      if (normalize(paymentType) === INSURANCE_TYPES[i]) return true;
+    }
+    return false;
+  }
+
   function odooCall(model, method, args, kwargs) {
     var url = ODOO_URL + "/web/dataset/call_kw/" + model + "/" + method;
     var payload = {
@@ -135,6 +149,7 @@
     var offset = 0;
     var LIMIT = 80;
     var orderIds = [];
+    var paymentTypeByOrder = {};
     var step = "(start)";
 
     function gatherIds() {
@@ -157,29 +172,45 @@
         console.log("[IMIS Xray] No draft quotations found.");
         return;
       }
-      step = "read sale.order [order_line] ids=" + orderIds.length;
+      step = "read sale.order [order_line,payment_type] ids=" + orderIds.length;
       return odooCall("sale.order", "read", [orderIds],
-        { fields: ["order_line"], context: CTX });
+        { fields: ["order_line", "payment_type"], context: CTX });
     }).then(function (orders) {
       if (!orders) return;
       var lineIds = [];
       orders.forEach(function (o) {
+        paymentTypeByOrder[o.id] = o.payment_type || "";
         (o.order_line || []).forEach(function (id) { lineIds.push(id); });
       });
       if (lineIds.length === 0) {
         console.log("[IMIS Xray] " + orders.length + " draft quotation(s), no lines.");
         return;
       }
-      step = "read sale.order.line [product,qty,price,order] ids=" + lineIds.length;
-      return odooCall("sale.order.line", "read", [lineIds],
-        {
-          fields: [
-            "product_id", "product_uom_qty", "order_id",
-            "price_unit", "discount", "price_subtotal",
-            "product_tmpl_id", "product_packaging", "tax_id"
-          ],
-          context: CTX
+      /* Read lines in batches to avoid request size limits. */
+      var LINE_BATCH = 200;
+      var allLines = [];
+      var lineBatches = [];
+      for (var i = 0; i < lineIds.length; i += LINE_BATCH) {
+        lineBatches.push(lineIds.slice(i, i + LINE_BATCH));
+      }
+      step = "read sale.order.line [product,qty,price,order] ids=" + lineIds.length + " (batched)";
+      return lineBatches.reduce(function (promise, batch) {
+        return promise.then(function () {
+          return odooCall("sale.order.line", "read", [batch],
+            {
+              fields: [
+                "product_id", "product_uom_qty", "order_id",
+                "price_unit", "discount", "price_subtotal",
+                "product_tmpl_id", "product_packaging", "tax_id"
+              ],
+              context: CTX
+            });
+        }).then(function (batchLines) {
+          if (batchLines) allLines.push.apply(allLines, batchLines);
         });
+      }, Promise.resolve()).then(function () {
+        return allLines;
+      });
     }).then(function (lines) {
       if (!lines) return;
       /* Index all scanned lines by their order (many2one read returns [id, name]). */
@@ -210,10 +241,22 @@
       }
 
       var orderIds = Object.keys(fixedByOrder).map(Number);
-      console.log("[IMIS Xray] Fixing " + fixCount + " line(s) in " + orderIds.length + " order(s).");
+
+      /* Double-view rule applies to insurance orders only. Cash and every other
+         payment type keep the quantity exactly as it was entered. */
+      var insuranceOrders = orderIds.filter(function (oid) {
+        return isInsuranceOrder(paymentTypeByOrder[oid]);
+      });
+      if (insuranceOrders.length === 0) {
+        console.log("[IMIS Xray] " + fixCount + " x-ray line(s) at qty 1, but none are insurance orders — left unchanged.");
+        return;
+      }
+      var skipped = orderIds.length - insuranceOrders.length;
+      console.log("[IMIS Xray] Fixing " + fixCount + " line(s) in " + insuranceOrders.length + " insurance order(s)."
+        + (skipped ? " Skipping " + skipped + " non-insurance order(s)." : ""));
 
       /* One order-level write per affected order, mirroring the UI payload. */
-      return orderIds.reduce(function (promise, oid) {
+      return insuranceOrders.reduce(function (promise, oid) {
         return promise.then(function () {
           var orderLines = linesByOrder[oid] || [];
           var fixedIds = {};
@@ -261,6 +304,42 @@
       if (err && err.odooPayload) console.error("[IMIS Xray] Request was:", JSON.stringify(err.odooPayload));
     });
   }
+
+  /* ---------------- Connectivity probe (popup) ----------------
+     Reports whether Odoo's JSON-RPC endpoint answers and whether this tab
+     holds a live session. Uses a no-op model method so the probe is read-only.
+     Runs on the Odoo origin with the browser session attached. */
+
+  chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || msg.action !== "imisPing") return;
+
+    var started = Date.now();
+    odooCall("ir.model", "fields_get", [["res.partner"]], { context: CTX })
+      .then(function (res) {
+        var ms = Date.now() - started;
+        var ok = res && typeof res === "object";
+        sendResponse({
+          state: ok ? "ok" : "warn",
+          detail: "Odoo JSON-RPC responded in " + ms + " ms.",
+          meta: ok
+            ? "Session authenticated · X-ray autofix active in this tab"
+            : "Authenticated but unexpected response shape."
+        });
+      })
+      .catch(function (err) {
+        var msgText = (err && err.message) || "Unknown error";
+        var auth = /session|access|not allowed|unauthorized/i.test(msgText);
+        sendResponse({
+          state: "bad",
+          detail: "Odoo RPC failed: " + msgText,
+          meta: auth
+            ? "Session expired — reload the Odoo tab and log in again."
+            : "Odoo may be down or unreachable from this machine."
+        });
+      });
+
+    return true; // async response
+  });
 
   function init() {
     if (window.__imisXrayStarted) return;

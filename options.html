@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Odoo Claim Merger — Options</title>
+  <style>
+    body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; max-width: 600px; margin: 28px; color: #2d2d2d; }
+    h1 { font-size: 18px; }
+    .row { margin: 14px 0; }
+    label { display: block; font-weight: 600; }
+    .hint { margin: 4px 0 0 0; color: #6b6b6b; font-size: 13px; }
+    input[type="text"] { padding: 4px 6px; width: 220px; }
+    .status { color: #875A7B; font-weight: 600; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <h1>Odoo Claim Merger — Options</h1>
+
+  <div class="row">
+    <label><input type="checkbox" id="deleteOthers" /> Delete other claims after merging their lines in</label>
+    <p class="hint">When off, the other claims are kept but emptied of their lines.</p>
+  </div>
+
+  <div class="row">
+    <label><input type="checkbox" id="recomputeAmount" /> Recompute claimed_amount client-side</label>
+    <p class="hint">Off (recommended): leave claimed_amount for the server to compute. On: set it to price_unit × summed quantity.</p>
+  </div>
+
+  <div class="row">
+    <label><input type="checkbox" id="draftOnly" /> Only merge claims in a draft state</label>
+    <p class="hint">When on, merging is blocked unless every selected claim's state is allowed below.</p>
+  </div>
+
+  <div class="row">
+    <label for="draftStates">Allowed draft states (comma-separated)</label>
+    <input type="text" id="draftStates" placeholder="draft" />
+    <p class="hint">Used only when the checkbox above is on. Empty = allow any state.</p>
+  </div>
+
+  <p id="status" class="status"></p>
+
+  <script src="options.js"></script>
+</body>
+</html>

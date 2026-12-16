@@ -13,6 +13,54 @@
   let overlay = null;
   let toastTimer = null;
 
+  /* ---------------- Connectivity probe (popup) ----------------
+     Reports whether Bahmni itself is up and whether the PHP insurance
+     endpoints answer. Runs on the page's origin, so the session cookie is
+     attached and a failure genuinely means "not reachable / not authorized"
+     rather than a CORS block from an extension-origin page. */
+
+  chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || msg.action !== "imisPing") return;
+
+    var probe = document.getElementById(NHIS_INPUT_ID);
+    var fieldState = !probe
+      ? { state: "warn", detail: "Insurance Details section is not open on this page." }
+      : (probe.value || "").trim()
+        ? { state: "ok", detail: "NHIS field ready." }
+        : { state: "warn", detail: "NHIS field is empty — enter a number to check eligibility." };
+
+    // A syntactically valid but non-existent identifier: enough to prove the
+    // endpoint + PHP + IMIS hop are alive, without depending on a real patient.
+    var identifier = "0000000000";
+    var started = Date.now();
+
+    fetchJson(ELIGIBILITY_URL + encodeURIComponent(identifier))
+      .then(function (data) {
+        var ms = Date.now() - started;
+        var shape = data && typeof data === "object" ? "JSON received" : "unexpected response";
+        var has = data && data.eligibility ? "eligibility block present"
+          : data && data.entry ? "patient entry present"
+          : "no eligibility data (expected for a dummy ID)";
+        sendResponse({
+          state: "ok",
+          detail: "Eligibility.php responded in " + ms + " ms.",
+          meta: shape + " · " + has + " · " + fieldState.detail
+        });
+      })
+      .catch(function (err) {
+        var msgText = (err && err.name === "AbortError")
+          ? "Request timed out after " + (TIMEOUT_MS / 1000) + "s."
+          : ((err && err.message) || "Unknown error");
+        sendResponse({
+          state: "bad",
+          detail: "Eligibility.php failed: " + msgText,
+          meta: "Bahmni or the IMIS bridge is unreachable."
+        });
+      });
+
+    return true; // async response
+  });
+
   /* ---------------- Button injection ---------------- */
 
   function ensureButton() {
@@ -176,7 +224,8 @@
       email: email,
       address: addr.text || "",
       district: getExtensionValue(r.extension, /District/i),
-      photoUrl: getExtensionValue(r.extension, /Photo.*Url/i)
+      photoUrl: getExtensionValue(r.extension, /Photo.*Url/i),
+      nin: (getExtensionValue(r.extension, /Profile\+NIN/i) || "").trim()
     };
   }
 
@@ -278,6 +327,18 @@
     }
     body.appendChild(statusRow);
 
+    /* NIN status — display only; this script never submits a NIN update */
+    const patientNin = patient ? (patient.nin || "") : "";
+    if (!patient) {
+      body.appendChild(el("div", "imis-nin imis-nin-none", "NIN: \u2014"));
+    } else if (/^\d{10}$/.test(patientNin)) {
+      body.appendChild(el("div", "imis-nin imis-nin-ok", "NIN: " + patientNin));
+    } else if (!patientNin) {
+      body.appendChild(el("div", "imis-nin imis-nin-missing", "NIN ID is Missing"));
+    } else {
+      body.appendChild(el("div", "imis-nin imis-nin-warn", "NIN: " + patientNin + " \u2014 not a valid 10-digit NIN"));
+    }
+
     /* balances */
     body.appendChild(el("div", "imis-section-title", "Eligibility / Claim Info"));
     if (!elig.balances.length) {
@@ -316,11 +377,6 @@
       syncSection.appendChild(el("div", "imis-sync-done", "All fields match IMIS \u2014 nothing to sync."));
     }
     body.appendChild(syncSection);
-
-    /* ---- IPD Claims consolidation ---- */
-    const claimsSection = el("div", "imis-claims-section");
-    body.appendChild(claimsSection);
-    loadClaimsSection(claimsSection, nhis);
   }
 
   function addInfoCard(parent, label, value) {
@@ -523,89 +579,6 @@
     }
 
     return diffs;
-  }
-
-  /* ==================== IPD Claims Consolidation ==================== */
-
-  function loadClaimsSection(section, nhis) {
-    section.appendChild(el("div", "imis-section-title", "IPD Claims (Odoo)"));
-    section.appendChild(el("div", "imis-loading", "Looking up claims..."));
-
-    // First find the partner in Odoo by CKT number
-    chrome.runtime.sendMessage({ action: "odooFindPartner", search: nhis }, function (res) {
-      if (!res || !res.success || !res.partners || !res.partners.length) {
-        section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div><div class="imis-nodata">No Odoo partner found for NHIS ' + nhis + '.</div>';
-        return;
-      }
-
-      var partner = res.partners[0];
-      section.setAttribute("data-partner-id", partner.id);
-
-      // Now find draft IPD claims
-      chrome.runtime.sendMessage({ action: "odooFindClaims", partnerId: partner.id }, function (cRes) {
-        section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div>';
-
-        if (!cRes || !cRes.success) {
-          section.appendChild(el("div", "imis-nodata", "Error: " + (cRes ? cRes.message : "unknown")));
-          return;
-        }
-
-        if (cRes.count === 0) {
-          section.appendChild(el("div", "imis-nodata", "No draft IPD claims for this patient."));
-          return;
-        }
-
-        // Show claim summary
-        const summary = el("div", "imis-claims-summary");
-        summary.appendChild(el("div", "imis-claims-count", cRes.count + " draft claim" + (cRes.count === 1 ? "" : "s") + " found"));
-        summary.appendChild(el("div", "imis-claims-lines", cRes.totalLines + " total line items"));
-        summary.appendChild(el("div", "imis-claims-amount", "Total: Rs " + formatMoney(cRes.totalAmount)));
-        section.appendChild(summary);
-
-        if (cRes.count < 2) {
-          section.appendChild(el("div", "imis-nodata", "Only 1 claim — nothing to consolidate."));
-          return;
-        }
-
-        // Show individual claims
-        cRes.claims.forEach(function (c) {
-          const row = el("div", "imis-claim-row");
-          row.appendChild(el("span", "imis-claim-id", "ID: " + c.id));
-          row.appendChild(el("span", "imis-claim-lines", (c.insurance_claim_line || []).length + " lines"));
-          row.appendChild(el("span", "imis-claim-amt", "Rs " + formatMoney(c.claimed_amount_total)));
-          section.appendChild(row);
-        });
-
-        // Consolidate button
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "imis-consolidate-btn";
-        btn.textContent = "Consolidate " + cRes.count + " Claims into 1";
-        btn.addEventListener("click", function () {
-          btn.disabled = true;
-          btn.textContent = "Consolidating...";
-          section.appendChild(el("div", "imis-loading", "Merging claims, combining same products, copying attachments..."));
-
-          chrome.runtime.sendMessage({ action: "odooConsolidate", partnerId: partner.id }, function (result) {
-            if (!result) {
-              section.appendChild(el("div", "imis-error", "No response from background script."));
-              btn.disabled = false;
-              btn.textContent = "Retry Consolidate";
-              return;
-            }
-            if (result.success) {
-              section.innerHTML = '<div class="imis-section-title">IPD Claims (Odoo)</div><div class="imis-sync-done">' + result.message.replace(/\n/g, '<br>') + '</div>';
-              showToast("Claims consolidated! New claim ID: " + result.newClaimId);
-            } else {
-              section.appendChild(el("div", "imis-error", result.message));
-              btn.disabled = false;
-              btn.textContent = "Retry Consolidate";
-            }
-          });
-        });
-        section.appendChild(btn);
-      });
-    });
   }
 
   function showToast(msg) {
