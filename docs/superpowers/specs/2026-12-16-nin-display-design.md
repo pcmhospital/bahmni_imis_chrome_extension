@@ -66,8 +66,10 @@ nin: (getExtensionValue(r.extension, /Profile\+NIN/i) || "").trim()
 
 ## 5. UI behavior (`renderOverlay`)
 
-Render a NIN strip immediately **after the patient info grid and before the
-status row**. Four states, classified from `patient` and `patient.nin`:
+The NIN is the **third row of the patient info grid** — a cell spanning the two card
+columns to the right of the photo (`grid-column: 2 / span 2`), with the photo spanning
+all three rows (`grid-row: 1 / span 3`). Four states, classified from `patient` and
+`patient.nin`:
 
 | Condition | Class | Text |
 |---|---|---|
@@ -79,27 +81,28 @@ status row**. Four states, classified from `patient` and `patient.nin`:
 - Built with the existing `el(tag, className, text)` helper (textContent only — no
   `innerHTML` for the NIN value).
 - The missing-state text is a static string; no values interpolated.
-- Location: right after the patient grid (`body.appendChild(grid)`) and before the
-  status-row block.
+- Location: appended as the last cell of the patient grid (`grid.appendChild(ninCell)`),
+  after the four info cards; the grid is then appended to the body before the status row.
 
 ## 6. CSS (`content.css`)
 
 New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 `.imis-status-row` (rounded corners, light background, subtle border, small padding):
 
-- `.imis-nin` — base strip: `font-weight: 600`, small padding, border-radius, margin
-  consistent with surrounding blocks.
-- Patient grid compaction: `.imis-grid` photo column fixed at `112px`
-  (`grid-template-columns: 112px 1fr 1fr; gap: 8px`), because the 1/1 photo spanning two
-  rows previously drove each row to ~93px and stretched the four cards; `.imis-card`
-  padding reduced to `6px 10px`, `min-height` removed, content vertically centered.
+- `.imis-grid` — `grid-template-columns: 120px 1fr 1fr; gap: 8px; margin-bottom: 12px;`
+  (photo column narrowed from `repeat(3, 1fr)` so the 1/1 photo no longer stretches the
+  cards to ~93px per row); `.imis-photo` changed to `grid-row: 1 / span 3`.
+- `.imis-card` — padding reduced to `6px 10px`, `min-height` removed, content vertically
+  centered (`display: flex; flex-direction: column; justify-content: center`).
+- `.imis-nin` — grid cell: `grid-column: 2 / span 2; display: flex; align-items: center;`
+  border-radius `4px`, padding `6px 12px`, `font-weight: 600`, `font-size: 14px`.
 - `.imis-nin-ok` — green tint (e.g. background `#e8f5e9`, text `#1b5e20`, border
   `#c8e6c9`).
 - `.imis-nin-missing` — red tint (e.g. background `#fdecea`, text `#b32727`,
   border `#f5c6cb`).
 - `.imis-nin-warn` — amber tint.
 - `.imis-nin-none` — neutral grey.
-- No changes to existing selectors.
+- Existing selectors not listed above are unchanged.
 
 ## 7. Safety / edge cases
 
@@ -126,9 +129,8 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 ## 9. Confirmed decisions
 
 - Scope: display only — no NIN update from the extension (user-confirmed).
-- Placement: dedicated strip, moved to directly under the patient info grid (before the
-  status row) after reviewing the rendered overlay; info cards compacted at the same
-  time (user-confirmed).
+- Placement: dedicated NIN cell as row 3 of the patient info grid, spanning the two card
+  columns beside the photo (per user sketch, final layout).
 - Source: existing `Patient.php` response; no direct IMIS API call (confirmed by live
   capture).
 - No version bump: folds into the in-flight 1.2.0 working-tree change.

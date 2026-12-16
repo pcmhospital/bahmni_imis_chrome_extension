@@ -305,19 +305,21 @@
     const ageGender = [calcAge(patient && patient.birthDate), patient && patient.gender].filter(Boolean).join(" / ");
     addInfoCard(grid, "Age / Gender", ageGender || "-");
     addInfoCard(grid, "Phone", (patient && patient.phone) || "-");
-    body.appendChild(grid);
 
-    /* NIN status — display only; this script never submits a NIN update */
+    /* NIN cell — third grid row, right of the photo (display only; never submitted) */
     const patientNin = patient ? (patient.nin || "") : "";
+    let ninCell;
     if (!patient) {
-      body.appendChild(el("div", "imis-nin imis-nin-none", "NIN: \u2014"));
+      ninCell = el("div", "imis-nin imis-nin-none", "NIN: \u2014");
     } else if (/^\d{10}$/.test(patientNin)) {
-      body.appendChild(el("div", "imis-nin imis-nin-ok", "NIN: " + patientNin));
+      ninCell = el("div", "imis-nin imis-nin-ok", "NIN: " + patientNin);
     } else if (!patientNin) {
-      body.appendChild(el("div", "imis-nin imis-nin-missing", "NIN ID is Missing"));
+      ninCell = el("div", "imis-nin imis-nin-missing", "NIN ID is Missing");
     } else {
-      body.appendChild(el("div", "imis-nin imis-nin-warn", "NIN: " + patientNin + " \u2014 not a valid 10-digit NIN"));
+      ninCell = el("div", "imis-nin imis-nin-warn", "NIN: " + patientNin + " \u2014 not a valid 10-digit NIN");
     }
+    grid.appendChild(ninCell);
+    body.appendChild(grid);
 
     /* status row */
     const statusRow = el("div", "imis-status-row");
