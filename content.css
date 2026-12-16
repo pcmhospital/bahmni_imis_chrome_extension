@@ -71,9 +71,7 @@
 }
 
 .imis-photo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   background: #f0f0f0;
   grid-row: 1 / span 3;
   padding: 0;
@@ -82,6 +80,8 @@
 }
 
 .imis-photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -90,6 +90,8 @@
 }
 
 .imis-avatar {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border-radius: 8px;

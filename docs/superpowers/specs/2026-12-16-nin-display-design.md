@@ -92,10 +92,11 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 - `.imis-grid` — `grid-template-columns: 120px 1fr 1fr; gap: 8px; margin-bottom: 12px;`
   (photo column narrowed from `repeat(3, 1fr)` so the 1/1 photo no longer stretches the
   cards to ~93px per row); `.imis-photo` changed to `grid-row: 1 / span 3`, `padding: 0`,
-  `overflow: hidden`.
-- `.imis-photo img` and `.imis-avatar` — fill the whole tall photo cell: `width: 100%;
-  height: 100%; object-fit: cover` (square `aspect-ratio: 1 / 1` removed), so the photo
-  looks larger and has no grey bands above/below.
+  `overflow: hidden`, `position: relative`.
+- `.imis-photo img` and `.imis-avatar` — fill the whole tall photo cell edge-to-edge:
+  `position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover` (square
+  `aspect-ratio: 1 / 1` removed), so the photo stretches to the cell bounds with no grey
+  bands above/below or beside it.
 - `.imis-card` — padding reduced to `6px 10px`, `min-height` removed, content vertically
   centered (`display: flex; flex-direction: column; justify-content: center`).
 - `.imis-nin` — grid cell: `grid-column: 2 / span 2; display: flex; align-items: center;`
