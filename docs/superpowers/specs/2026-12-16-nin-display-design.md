@@ -66,9 +66,8 @@ nin: (getExtensionValue(r.extension, /Profile\+NIN/i) || "").trim()
 
 ## 5. UI behavior (`renderOverlay`)
 
-Render a NIN strip immediately **after the status row and before the
-"Eligibility / Claim Info" section title**. Four states, classified from
-`patient` and `patient.nin`:
+Render a NIN strip immediately **after the patient info grid and before the
+status row**. Four states, classified from `patient` and `patient.nin`:
 
 | Condition | Class | Text |
 |---|---|---|
@@ -80,8 +79,8 @@ Render a NIN strip immediately **after the status row and before the
 - Built with the existing `el(tag, className, text)` helper (textContent only — no
   `innerHTML` for the NIN value).
 - The missing-state text is a static string; no values interpolated.
-- Location: between the status-row block (`body.appendChild(statusRow)`) and the
-  `"Eligibility / Claim Info"` title.
+- Location: right after the patient grid (`body.appendChild(grid)`) and before the
+  status-row block.
 
 ## 6. CSS (`content.css`)
 
@@ -90,6 +89,10 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 
 - `.imis-nin` — base strip: `font-weight: 600`, small padding, border-radius, margin
   consistent with surrounding blocks.
+- Patient grid compaction: `.imis-grid` photo column fixed at `112px`
+  (`grid-template-columns: 112px 1fr 1fr; gap: 8px`), because the 1/1 photo spanning two
+  rows previously drove each row to ~93px and stretched the four cards; `.imis-card`
+  padding reduced to `6px 10px`, `min-height` removed, content vertically centered.
 - `.imis-nin-ok` — green tint (e.g. background `#e8f5e9`, text `#1b5e20`, border
   `#c8e6c9`).
 - `.imis-nin-missing` — red tint (e.g. background `#fdecea`, text `#b32727`,
@@ -123,7 +126,9 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 ## 9. Confirmed decisions
 
 - Scope: display only — no NIN update from the extension (user-confirmed).
-- Placement: dedicated strip under the status row (user-confirmed, option A).
+- Placement: dedicated strip, moved to directly under the patient info grid (before the
+  status row) after reviewing the rendered overlay; info cards compacted at the same
+  time (user-confirmed).
 - Source: existing `Patient.php` response; no direct IMIS API call (confirmed by live
   capture).
 - No version bump: folds into the in-flight 1.2.0 working-tree change.

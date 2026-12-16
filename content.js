@@ -307,6 +307,18 @@
     addInfoCard(grid, "Phone", (patient && patient.phone) || "-");
     body.appendChild(grid);
 
+    /* NIN status — display only; this script never submits a NIN update */
+    const patientNin = patient ? (patient.nin || "") : "";
+    if (!patient) {
+      body.appendChild(el("div", "imis-nin imis-nin-none", "NIN: \u2014"));
+    } else if (/^\d{10}$/.test(patientNin)) {
+      body.appendChild(el("div", "imis-nin imis-nin-ok", "NIN: " + patientNin));
+    } else if (!patientNin) {
+      body.appendChild(el("div", "imis-nin imis-nin-missing", "NIN ID is Missing"));
+    } else {
+      body.appendChild(el("div", "imis-nin imis-nin-warn", "NIN: " + patientNin + " \u2014 not a valid 10-digit NIN"));
+    }
+
     /* status row */
     const statusRow = el("div", "imis-status-row");
     const statusGroup = el("div", "imis-status-group");
@@ -326,18 +338,6 @@
       statusRow.appendChild(el("span", "imis-disease", "Disease: " + elig.diseaseName));
     }
     body.appendChild(statusRow);
-
-    /* NIN status — display only; this script never submits a NIN update */
-    const patientNin = patient ? (patient.nin || "") : "";
-    if (!patient) {
-      body.appendChild(el("div", "imis-nin imis-nin-none", "NIN: \u2014"));
-    } else if (/^\d{10}$/.test(patientNin)) {
-      body.appendChild(el("div", "imis-nin imis-nin-ok", "NIN: " + patientNin));
-    } else if (!patientNin) {
-      body.appendChild(el("div", "imis-nin imis-nin-missing", "NIN ID is Missing"));
-    } else {
-      body.appendChild(el("div", "imis-nin imis-nin-warn", "NIN: " + patientNin + " \u2014 not a valid 10-digit NIN"));
-    }
 
     /* balances */
     body.appendChild(el("div", "imis-section-title", "Eligibility / Claim Info"));

@@ -55,17 +55,19 @@
 
 .imis-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 14px;
+  grid-template-columns: 112px 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .imis-card {
   border: 1px solid #ddd;
   border-radius: 4px;
-  padding: 10px;
+  padding: 6px 10px;
   background: #fafafa;
-  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .imis-photo {
@@ -173,7 +175,7 @@
 
 /* NIN status strip (display only) */
 .imis-nin {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   border: 1px solid #ddd;
   border-radius: 8px;
   padding: 10px 16px;
