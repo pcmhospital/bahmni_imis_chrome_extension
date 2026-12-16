@@ -76,13 +76,14 @@
   justify-content: center;
   background: #f0f0f0;
   grid-row: 1 / span 3;
-  padding: 10px;
+  padding: 0;
   border-radius: 8px;
+  overflow: hidden;
 }
 
 .imis-photo img {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  height: 100%;
   object-fit: cover;
   border-radius: 8px;
   display: block;
@@ -90,7 +91,7 @@
 
 .imis-avatar {
   width: 100%;
-  aspect-ratio: 1 / 1;
+  height: 100%;
   border-radius: 8px;
   background: #669933;
   color: #fff;
