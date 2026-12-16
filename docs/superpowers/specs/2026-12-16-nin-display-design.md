@@ -74,12 +74,12 @@ Render a NIN strip immediately **after the status row and before the
 |---|---|---|
 | `patient === null` (no `entry` in Patient response — unknown NHIS) | `imis-nin imis-nin-none` | `NIN: —` (neutral; do **not** claim "missing" when IMIS has no record) |
 | `/^\d{10}$/.test(nin)` | `imis-nin imis-nin-ok` | `NIN: 2192298235` |
-| `nin === ""` | `imis-nin imis-nin-missing` | Title line `NIN missing`, then guidance: `National ID is required for service from Poush 1, 2083 BS. Update the NIN in IMIS during registration.` |
+| `nin === ""` | `imis-nin imis-nin-missing` | `NIN ID is Missing` |
 | non-empty and not 10 digits | `imis-nin imis-nin-warn` | `NIN: <value> — not a valid 10-digit NIN` |
 
 - Built with the existing `el(tag, className, text)` helper (textContent only — no
   `innerHTML` for the NIN value).
-- The missing-state guidance uses static strings; no values interpolated.
+- The missing-state text is a static string; no values interpolated.
 - Location: between the status-row block (`body.appendChild(statusRow)`) and the
   `"Eligibility / Claim Info"` title.
 
@@ -92,9 +92,8 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
   consistent with surrounding blocks.
 - `.imis-nin-ok` — green tint (e.g. background `#e8f5e9`, text `#1b5e20`, border
   `#c8e6c9`).
-- `.imis-nin-missing` — red/amber warning tint (e.g. background `#fdecea`, text `#b32727`,
-  border `#f5c6cb`); guidance line rendered smaller via a nested selector such as
-  `.imis-nin-missing .imis-nin-hint { font-weight: 400; display: block; margin-top: 2px; }`.
+- `.imis-nin-missing` — red tint (e.g. background `#fdecea`, text `#b32727`,
+  border `#f5c6cb`).
 - `.imis-nin-warn` — amber tint.
 - `.imis-nin-none` — neutral grey.
 - No changes to existing selectors.
@@ -112,8 +111,8 @@ New rules, all `imis-` prefixed, matching the existing tinted-card style used by
 
 - NHIS `009593953` (test bima with NIN): overlay shows green strip
   `NIN: 2192298235`.
-- NHIS `779787470` (test bima without NIN): overlay shows the red missing strip with the
-  Poush 1 guidance.
+- NHIS `779787470` (test bima without NIN): overlay shows the red missing strip
+  `NIN ID is Missing`.
 - NHIS `0000000000` (unknown): overlay shows neutral `NIN: —`, no false "missing"
   warning.
 - NHIS whose Patient response has a malformed non-10-digit NIN value: amber warn strip.
